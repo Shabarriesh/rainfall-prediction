@@ -1,82 +1,193 @@
-# Rainfall Prediction Using Machine Learning
+# Rainfall Prediction
 
-## Overview
-This is a Machine Learning project to predict whether or not it will rain based on historical weather data. The project relies on foundational data science techniques and is implemented entirely using Python data science libraries.
+This is an independent machine-learning classification project that predicts rainfall occurrence from meteorological features. The project focuses on data preprocessing, leakage-aware evaluation, Random Forest modeling, hyperparameter tuning, and reproducible model serialization.
+
+---
 
 ## Problem Statement
-Predicting rainfall is crucial for agriculture, water resource management, and daily planning. This project aims to build a predictive model that uses daily weather features (such as temperature, humidity, pressure, and wind speed) to predict the occurrence of rain.
+
+The goal is to classify whether rainfall will occur. The target is the binary `rainfall` variable, and the project uses historical weather-related features as predictors. This is a foundational classification project and is not intended for real-world operational weather forecasting.
+
+---
 
 ## Dataset
-The dataset contains 366 days of weather observations.
-- Target Variable: `rainfall` (1 for Rain, 0 for No Rain)
 
-## Features
-- `pressure`: Atmospheric pressure
-- `dewpoint`: Dew point temperature
-- `humidity`: Relative humidity percentage
-- `cloud`: Cloud cover percentage
-- `sunshine`: Hours of sunshine
-- `winddirection`: Wind direction in degrees
-- `windspeed`: Wind speed
-*(Highly correlated redundant features such as `maxtemp`, `temparature`, and `mintemp` have been dropped during preprocessing).*
+- 366 rows
+- 12 columns
+- Binary target: `rainfall` (1 for Rain, 0 for No Rain)
+- 2 missing values total
+- Missing `winddirection` handled by mode
+- Missing `windspeed` handled by median
 
-## Machine Learning Approach
-- **Algorithm**: Random Forest Classifier
-- **Hyperparameter Tuning**: GridSearchCV
-- **Cross-Validation**: 5-Fold Cross Validation
+---
 
-## Data Preprocessing
-- Missing values in `winddirection` were filled using the mode.
-- Missing values in `windspeed` were filled using the median.
-- The `day` column was dropped since it provides no sequential or temporal context in the absence of year/month data.
+## Feature Engineering
 
-## Class Balancing
-Since the dataset had an imbalance between rainy and non-rainy days, the majority class was downsampled to match the minority class. This resampling was done **only** on the training set after splitting the data to ensure the test set remains representative of unseen, real-world data and to prevent data leakage.
+Highly correlated, redundant, or non-sequential features were explicitly removed:
+- `maxtemp`
+- `temparature`
+- `mintemp`
+- `day`
 
-## Random Forest & Hyperparameter Tuning
-A Random Forest Classifier was chosen for its robustness against overfitting and ability to capture non-linear relationships. GridSearchCV was used to find the optimal hyperparameters: `max_depth`, `max_features`, `min_samples_leaf`, `min_samples_split`, and `n_estimators`.
+The final predictor set contains exactly 7 features:
+- `pressure`
+- `dewpoint`
+- `humidity`
+- `cloud`
+- `sunshine`
+- `winddirection`
+- `windspeed`
 
-## Model Evaluation
-The model's performance on the untouched test set is evaluated using:
-- Accuracy
-- Precision
-- Recall
-- F1-Score
-- ROC-AUC Score
-- Confusion Matrix
+---
 
-## Sample Prediction
-The project includes a demonstration of loading the saved model and performing a sample prediction to classify whether a given set of weather features predicts rainfall.
+## Leakage-Aware Train/Test Strategy
 
-## Technologies Used
-- Pandas
-- NumPy
-- Matplotlib
-- Seaborn
-- Scikit-Learn
-- Joblib
-- Jupyter Notebook
+1. The dataset is split 80/20 using `random_state=42`.
+2. The split occurs BEFORE class balancing.
+3. Class balancing/downsampling is applied ONLY to `X_train` and `y_train`.
+4. `X_test` and `y_test` remain untouched.
+5. The final evaluation therefore uses the original held-out test distribution.
 
-## Project Structure
+Because the test set is isolated prior to resampling, this prevents the class-balancing operation from altering the held-out test distribution. (Note: The single-row missing value imputations for `winddirection` and `windspeed` occur before the split to simplify the notebook flow, but downsampling leakage is strictly prevented).
+
+---
+
+## Model
+
+**Algorithm:** Random Forest Classifier
+
+The final estimator was selected and validated through `GridSearchCV`.
+
+---
+
+## Hyperparameter Tuning
+
+- `GridSearchCV`
+- 5-fold cross-validation
+- Selected parameters:
+  ```text
+  max_depth = None
+  max_features = sqrt
+  min_samples_leaf = 4
+  min_samples_split = 10
+  n_estimators = 100
+  ```
+
+The selected configuration included `min_samples_leaf=4` and `min_samples_split=10`, which impose additional constraints on tree growth.
+
+---
+
+## Evaluation Results
+
+| Metric    |  Score |
+| --------- | -----: |
+| Accuracy  | 78.38% |
+| Precision | 83.02% |
+| Recall    | 86.27% |
+| F1-score  | 84.62% |
+| ROC-AUC   | 79.62% |
+
+**5-fold cross-validation mean:** `0.8138`
+
+These results reflect the evaluation performed on the held-out test distribution and should be interpreted in the context of the dataset's small size. 
+
+---
+
+## Model Serialization
+
+- The trained Random Forest is serialized using Joblib.
+- The artifact is stored at:
+  ```text
+  models/rainfall_random_forest.joblib
+  ```
+- The saved artifact is the raw `RandomForestClassifier` rather than an integrated preprocessing `Pipeline`. Data must be preprocessed prior to inference.
+
+---
+
+## Repository Structure
+
 ```text
 rainfall-prediction/
-├── rainfall_prediction.ipynb       # Main Jupyter Notebook
-├── Rainfall.csv                    # Dataset
-├── rainfall_random_forest.joblib   # Saved Random Forest Model
-├── README.md                       # Project Documentation
-├── requirements.txt                # Python Dependencies
-└── .gitignore                      # Git Ignore file
+├── data/
+│   └── Rainfall.csv
+├── models/
+│   └── rainfall_random_forest.joblib
+├── rainfall_prediction.ipynb
+├── requirements.txt
+└── README.md
 ```
 
-## How to Run
-1. Install the required dependencies: `pip install -r requirements.txt`
-2. Open `rainfall_prediction.ipynb` in Jupyter Notebook.
-3. Run the cells sequentially to preprocess the data, train the model, evaluate the results, and make predictions.
+---
+
+## Technology Stack
+
+### Programming
+- Python
+
+### Data / Machine Learning
+- Pandas
+- NumPy
+- Scikit-learn
+- Random Forest
+- GridSearchCV
+- Joblib
+
+### Visualization
+- Matplotlib
+- Seaborn
+
+### Development
+- Jupyter Notebook
+- Git
+- GitHub
+
+---
+
+## Reproduplexity
+
+```bash
+git clone https://github.com/Shabarriesh/rainfall-prediction.git
+cd rainfall-prediction
+
+python -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+You can then open `rainfall_prediction.ipynb` in your preferred Jupyter environment. The notebook can be executed sequentially from start to finish to reproduce the dataset splitting, tuning, evaluation, and serialization steps.
+
+---
 
 ## Limitations
-- The dataset is relatively small (366 rows), meaning the model may not generalize perfectly to other climates or regions.
-- The project is a static prediction tool based on learned classes, not a real-time forecasting or live weather monitoring application.
+
+- Dataset is small (366 rows).
+- Model is a baseline classification project, not a production weather system.
+- The saved estimator is a `RandomForestClassifier` without an integrated preprocessing `Pipeline`.
+- No live weather API or real-time prediction service is implemented.
+- No production deployment or monitoring infrastructure exists.
+
+---
+
+## Engineering Highlights
+
+- Leakage-aware train/test splitting
+- Train-only class balancing
+- Random Forest classification
+- GridSearchCV with 5-fold CV
+- Multi-metric evaluation
+- Joblib model serialization
+- Independent end-to-end project ownership
+
+---
 
 ## Future Improvements
-- Expand the dataset to include multiple years of data to capture long-term seasonal trends.
-- Engineer time-series features if chronological data becomes available.
+
+* Move imputation into a Pipeline.
+* Use stratified cross-validation.
+* Compare additional classifiers.
+* Evaluate calibration and threshold selection.
+* Expand the dataset.
+* Add stronger feature selection/engineering.
+* Integrate live weather data.
+* Build a small inference API or dashboard.
